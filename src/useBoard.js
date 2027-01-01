@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { boardReducer, emptyBoard, parseNotes } from './board.js'
-
-const KEY = 'sticky-notes'
+import { FIRST, notesKey } from './boards.js'
 
 export const makeId = () =>
   globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
@@ -13,18 +12,20 @@ const welcome = [
     text: 'Drag a note by its top edge. Pull the corner to make it bigger.' },
 ]
 
-function load() {
+function load(id) {
+  const fresh = id === FIRST ? welcome : []
   try {
-    const saved = localStorage.getItem(KEY)
-    return { ...emptyBoard, notes: saved === null ? welcome : parseNotes(saved, makeId) }
+    const saved = localStorage.getItem(notesKey(id))
+    return { ...emptyBoard, notes: saved === null ? fresh : parseNotes(saved, makeId) }
   } catch {
-    return { ...emptyBoard, notes: welcome }
+    return { ...emptyBoard, notes: fresh }
   }
 }
 
-/** The board, kept in this browser and the same in every open tab. */
-export function useBoard() {
-  const [board, dispatch] = useReducer(boardReducer, null, load)
+/** One board, kept in this browser and the same in every open tab. */
+export function useBoard(id) {
+  const key = notesKey(id)
+  const [board, dispatch] = useReducer(boardReducer, id, load)
   const [saved, setSaved] = useState(true)
   const known = useRef(null)
 
@@ -36,16 +37,16 @@ export function useBoard() {
     }
     known.current = text
     try {
-      localStorage.setItem(KEY, text)
+      localStorage.setItem(key, text)
       setSaved(true)
     } catch {
       setSaved(false)
     }
-  }, [board.notes])
+  }, [board.notes, key])
 
   useEffect(() => {
     const follow = (event) => {
-      if (event.key !== KEY || !event.newValue) return
+      if (event.key !== key || !event.newValue) return
       try {
         const notes = parseNotes(event.newValue, makeId)
         known.current = JSON.stringify(notes)
@@ -56,7 +57,7 @@ export function useBoard() {
     }
     window.addEventListener('storage', follow)
     return () => window.removeEventListener('storage', follow)
-  }, [])
+  }, [key])
 
   const act = useCallback((action) => dispatch({ at: Date.now(), ...action }), [])
   return { board, act, saved }
