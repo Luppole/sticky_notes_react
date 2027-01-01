@@ -52,6 +52,35 @@ nav [type='search'] {
 
 :focus-visible { outline: 2px solid #ffe066; outline-offset: 2px; }
 
+.tabs {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+  padding: 0 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: var(--bar);
+  color: var(--bar-text);
+  font-size: 14px;
+}
+.tab { display: flex; flex-shrink: 0; border-radius: 4px 4px 0 0; }
+.tab.open { background: var(--mat); }
+.tab.target { background: #ffe066; color: var(--ink); }
+.tabs button { padding: 8px 12px; border: 0; background: none; white-space: nowrap; cursor: pointer; }
+.tab:not(.open, .target):hover { background: #245346; }
+.tabs :focus-visible { outline-offset: -2px; }
+.tabs .drop { padding: 0 10px 0 2px; }
+.tabs .drop svg { display: block; width: 11px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.tabs .add { flex-shrink: 0; color: #a9c9be; }
+.tabs .add:hover { color: var(--bar-text); }
+.tabs .name {
+  width: 150px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 4px 4px 0 0;
+  background: var(--mat);
+}
+
 .message {
   display: flex;
   align-items: center;
@@ -115,10 +144,8 @@ nav [type='search'] {
 .note :focus-visible { outline-color: #1b6ec2; outline-offset: -2px; }
 
 .tools { display: flex; }
-.note .tools, .note .remove { opacity: 0; }
-.note:hover .tools, .note:hover .remove, .note:focus-within .tools, .note:focus-within .remove {
-  opacity: 1;
-}
+.note :is(.tools, .as-list, .remove) { opacity: 0; }
+.note:is(:hover, :focus-within) :is(.tools, .as-list, .remove) { opacity: 1; }
 
 .dot { width: 20px; height: 30px; padding: 0; border: 0; background: none; cursor: pointer; }
 .dot::before {
@@ -133,11 +160,13 @@ nav [type='search'] {
 }
 .dot[aria-pressed='true']::before { border: 2px solid var(--ink); }
 
-.remove { width: 30px; height: 30px; padding: 9px; border: 0; background: none; cursor: pointer; }
-.remove:hover { background: rgb(0 0 0 / 12%); }
-.remove svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.remove, .as-list { width: 30px; height: 30px; padding: 9px; border: 0; background: none; cursor: pointer; }
+.as-list { width: 28px; padding: 8px 6px; }
+.as-list[aria-pressed='true'] { background: rgb(0 0 0 / 12%); }
+.remove:hover, .as-list:hover { background: rgb(0 0 0 / 12%); }
+.remove svg, .as-list svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.6; }
 
-.note textarea {
+.note > textarea {
   flex: 1;
   width: 100%;
   padding: 10px 14px 14px;
@@ -149,6 +178,29 @@ nav [type='search'] {
   font: 20px/1.3 'Patrick Hand', system-ui, sans-serif;
 }
 .note textarea::placeholder { color: rgb(42 38 32 / 60%); }
+
+.checklist { display: flex; flex: 1; flex-direction: column; min-height: 0;
+  font: 20px/1.3 'Patrick Hand', system-ui, sans-serif; }
+.checklist ul { flex: 1; margin: 0; padding: 8px 12px 4px; overflow: auto; list-style: none; }
+.checklist li { display: flex; gap: 8px; }
+.checklist [type='checkbox'] { flex-shrink: 0; width: 17px; height: 17px; margin: 6px 0 0;
+  accent-color: var(--ink); cursor: pointer; }
+.checklist .done { opacity: 0.55; }
+.checklist .done textarea { text-decoration: line-through; }
+.grow { display: grid; flex: 1; min-width: 0; }
+.grow::after { content: attr(data-text) ' '; visibility: hidden; }
+.grow::after, .grow textarea {
+  grid-area: 1 / 1;
+  min-width: 0;
+  padding: 1px 0;
+  border: 0;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.grow textarea { outline: 0; resize: none; overflow: hidden; background: none; color: inherit; }
+.checklist footer { display: flex; gap: 10px; padding: 3px 26px 6px 14px; white-space: nowrap; font: 13px system-ui, sans-serif; }
+.checklist footer button { padding: 0; border: 0; background: none; text-decoration: underline; cursor: pointer; }
 
 .corner {
   position: absolute;
@@ -162,13 +214,14 @@ nav [type='search'] {
 }
 
 @media (hover: none) {
-  .note .tools, .note .remove { opacity: 1; }
+  .note :is(.tools, .as-list, .remove) { opacity: 1; }
   .corner { width: 30px; height: 30px; }
 }
 
 @media (max-width: 640px) {
   nav { padding: 6px 10px; gap: 2px; }
   nav h1 { display: none; }
+  .tabs { padding: 0 10px; }
   nav [type='search'] { flex: 1; width: 90px; }
   .space { display: none; }
 }
