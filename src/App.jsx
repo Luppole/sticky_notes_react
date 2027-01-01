@@ -1,16 +1,26 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { freeSpot, matches, NEW_SIZE, parseNotes } from './board.js'
 import { makeId, useBoard } from './useBoard.js'
+import { useBoards } from './useBoards.js'
 import Note from './Note.jsx'
+import Tabs from './Tabs.jsx'
 
 const MARGIN = 120
 
 export default function App() {
-  const { board, act, saved } = useBoard()
+  const all = useBoards()
+  const [message, setMessage] = useState(null)
+  // A new key for each board: its own notes, its own undo.
+  return <Board key={all.open} all={all} message={message} setMessage={setMessage} />
+}
+
+function Board({ all, message, setMessage }) {
+  const { boards, open: id, send } = all
+  const { board, act, saved } = useBoard(id)
   const { notes } = board
   const [query, setQuery] = useState('')
   const [newest, setNewest] = useState(null)
-  const [message, setMessage] = useState(null)
+  const [target, setTarget] = useState(null)
   const surface = useRef(null)
   const search = useRef(null)
   const file = useRef(null)
@@ -32,6 +42,22 @@ export default function App() {
     if (event.target !== event.currentTarget) return
     const box = event.currentTarget.getBoundingClientRect()
     addAt(event.clientX - box.left - NEW_SIZE.width / 2, event.clientY - box.top - 20)
+  }
+
+  // A note that is let go over the tab of another board moves there.
+  const carry = useCallback((note, event, from) => {
+    const tab = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-board]')
+    const over = tab && tab.dataset.board !== id ? tab.dataset.board : null
+    setTarget(from ? null : over)
+    if (!from || !over) return
+    if (!send({ ...note, x: from.note.x, y: from.note.y }, over)) return
+    act({ type: 'remove', id: note.id, group: from.group })
+    setMessage({ text: `Moved to ${tab.textContent}.` })
+  }, [act, id, send, setMessage])
+
+  function removeBoard(gone) {
+    const back = all.remove(gone.id)
+    setMessage({ text: `Deleted the board ${gone.name}.`, back })
   }
 
   useEffect(() => {
@@ -60,8 +86,9 @@ export default function App() {
   })
 
   function save() {
+    const { name } = boards.find((b) => b.id === id)
     const url = URL.createObjectURL(
-      new Blob([JSON.stringify({ notes }, null, 2)], { type: 'application/json' }))
+      new Blob([JSON.stringify({ name, notes }, null, 2)], { type: 'application/json' }))
     const link = Object.assign(document.createElement('a'), {
       href: url, download: `sticky-notes-${new Date().toISOString().slice(0, 10)}.json`,
     })
@@ -74,11 +101,14 @@ export default function App() {
     event.target.value = ''
     if (!chosen) return
     try {
-      const loaded = parseNotes(await chosen.text(), makeId)
-      act({ type: 'load', notes: loaded })
-      setMessage(`Opened ${loaded.length} notes. Undo brings the old ones back.`)
+      const text = await chosen.text()
+      const loaded = parseNotes(text, makeId)
+      const { name } = JSON.parse(text)
+      const made = all.add(typeof name === 'string' ? name : chosen.name.replace(/\.json$/i, ''), loaded)
+      setMessage({ text: made ? `Opened ${chosen.name} as a new board.`
+        : 'This browser has no room for those notes. Delete some others first.' })
     } catch {
-      setMessage('That file has no sticky notes in it. Choose one that you saved here.')
+      setMessage({ text: 'That file has no sticky notes in it. Choose one that you saved here.' })
     }
   }
 
@@ -105,9 +135,14 @@ export default function App() {
         <button onClick={() => file.current.click()}>Open file</button>
         <input ref={file} type="file" accept=".json,application/json" hidden onChange={open} />
       </nav>
+      <Tabs boards={boards} open={id} target={target} onShow={all.show} onRename={all.rename}
+        onAdd={() => all.add()} onRemove={removeBoard} />
       {(message || !saved) && (
         <p className="message" role="status">
-          {saved ? message : 'This browser is not keeping your notes. Save them to a file.'}
+          {saved ? message.text : 'This browser is not keeping your notes. Save them to a file.'}
+          {saved && message.back && (
+            <button onClick={() => { all.restore(message.back); setMessage(null) }}>Bring it back</button>
+          )}
           {saved && <button onClick={() => setMessage(null)}>Close</button>}
         </p>
       )}
@@ -120,7 +155,7 @@ export default function App() {
             .sort(([, a], [, b]) => (a.id < b.id ? -1 : 1))
             .map(([level, note]) => (
               <div key={note.id} className="layer" style={{ zIndex: level + 1 }}>
-                <Note note={note} act={act} autoFocus={note.id === newest}
+                <Note note={note} act={act} autoFocus={note.id === newest} onCarry={carry}
                   dimmed={found !== null && !matches(note, query)} />
               </div>
             ))}

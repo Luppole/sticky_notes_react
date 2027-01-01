@@ -22,8 +22,6 @@ function change(notes, action) {
       return notes.filter((n) => n.id !== action.id)
     case 'arrange':
       return arrange(notes, action.width)
-    case 'load':
-      return action.notes
     default:
       throw new Error(`Unknown action ${action.type}`)
   }
